@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Mi Agenda">
+    <meta name="theme-color" content="#007AFF">
+    <title>Mi Agenda - Calendario de Tareas</title>
+    
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect fill='%23007AFF' width='180' height='180'/><text x='50%' y='50%' font-size='80' font-weight='bold' fill='white' text-anchor='middle' dy='.3em'>📅</text></svg>">
+    <link rel="manifest" href="manifest.json">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            padding-bottom: 60px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #007AFF 0%, #0051D5 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .btn-add {
+            background: rgba(255,255,255,0.3);
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-add:active {
+            background: rgba(255,255,255,0.5);
+            transform: scale(0.95);
+        }
+
+        .tabs {
+            display: flex;
+            background: white;
+            border-bottom: 1px solid #e0e0e0;
+            position: sticky;
+            top: 60px;
+            z-index: 50;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: white;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+        }
+
+        .tab-btn.active {
+            color: #007AFF;
+            border-bottom-color: #007AFF;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .container {
+            padding: 20px;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        /* CALENDAR */
+        .calendar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .calendar-header button {
+            background: #007AFF;
+            color: white;
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+
+        .calendar-header button:active {
+            background: #0051D5;
+            transform: scale(0.95);
+        }
+
+        .calendar-header h2 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .weekdays {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .weekday {
+            text-align: center;
+            font-weight: 600;
+            color: #666;
+            font-size: 12px;
+            padding: 10px 0;
+        }
+
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .day-cell {
+            background: white;
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+            min-height: 70px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .day-cell:active {
+            transform: scale(0.95);
+        }
+
+        .day-cell.other-month {
+            opacity: 0.3;
+        }
+
+        .day-cell.selected {
+            background: #007AFF;
+            color: white;
+            border-color: #0051D5;
+        }
+
+        .day-number {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .day-dots {
+            display: flex;
+            justify-content: center;
+            gap: 2px;
+        }
+
+        .dot {
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: #007AFF;
+        }
+
+        .day-cell.selected .dot {
+            background: white;
+        }
+
+        /* TASK LIST */
+        .task-item {
+            background: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            transition: all 0.2s;
+        }
+
+        .task-item:active {
+            transform: scale(0.98);
+        }
+
+        .checkbox {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid #007AFF;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+
+        .checkbox:active {
+            transform: scale(0.9);
+        }
+
+        .checkbox.checked {
+            background: #007AFF;
+            color: white;
+        }
+
+        .task-content {
+            flex: 1;
+        }
+
+        .task-title {
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 4px;
+        }
+
+        .task-title.completed {
+            text-decoration: line-through;
+            color: #999;
+        }
+
+        .task-meta {
+            display: flex;
+            gap: 8px;
+            font-size: 12px;
+            color: #666;
+            flex-wrap: wrap;
+        }
+
+        .priority-badge {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 11px;
+        }
+
+        .priority-high { background: #FFE5E5; color: #D32F2F; }
+        .priority-medium { background: #FFF3E0; color: #F57C00; }
+        .priority-low { background: #E8F5E9; color: #388E3C; }
+
+        .category-badge {
+            background: #f0f0f0;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+        }
+
+        .btn-delete {
+            background: #FFE5E5;
+            color: #D32F2F;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .btn-delete:active {
+            background: #FFCDD2;
+            transform: scale(0.95);
+        }
+
+        /* MODAL */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 1000;
+            justify-content: center;
+            align-items: flex-end;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            width: 100%;
+            max-width: 500px;
+            border-radius: 20px 20px 0 0;
+            padding: 30px 20px 20px;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(100%);
+            }
+            to {
+                transform: translateY(0);
+            }
+        }
+
+        .modal-header {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 8px;
+            color: #333;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            font-family: inherit;
+            transition: all 0.2s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #007AFF;
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .radio-option {
+            flex: 1;
+            padding: 10px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .radio-option.selected {
+            border-color: #007AFF;
+            background: rgba(0, 122, 255, 0.05);
+        }
+
+        .btn-submit {
+            width: 100%;
+            padding: 14px;
+            background: #007AFF;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-submit:active {
+            background: #0051D5;
+            transform: scale(0.98);
+        }
+
+        .btn-submit:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .filter-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+        }
+
+        .filter-btn {
+            padding: 8px 16px;
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            cursor: pointer;
+            white-space: nowrap;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+
+        .filter-btn.active {
+            background: #007AFF;
+            color: white;
+            border-color: #007AFF;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #999;
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        .upcoming-section {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .upcoming-title {
+            font-weight: 600;
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .upcoming-item {
+            padding: 12px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            border-left: 4px solid #007AFF;
+        }
+
+        .upcoming-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .upcoming-task {
+            font-weight: 600;
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .upcoming-date {
+            font-size: 12px;
+            color: #666;
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .tab-btn {
+                font-size: 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- HEADER -->
+    <div class="header">
+        <h1>📅 Mi Agenda</h1>
+        <button class="btn-add" onclick="openModal()">➕</button>
+    </div>
+
+    <!-- TABS -->
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('calendar')">Calendario</button>
+        <button class="tab-btn" onclick="switchTab('tasks')">Tareas</button>
+    </div>
+
+    <!-- CALENDAR TAB -->
+    <div id="calendar" class="tab-content active">
+        <div class="container">
+            <div class="calendar-header">
+                <button onclick="previousMonth()">◀</button>
+                <h2 id="monthYear"></h2>
+                <button onclick="nextMonth()">▶</button>
+            </div>
+
+            <div class="weekdays">
+                <div class="weekday">Dom</div>
+                <div class="weekday">Lun</div>
+                <div class="weekday">Mar</div>
+                <div class="weekday">Mié</div>
+                <div class="weekday">Jue</div>
+                <div class="weekday">Vie</div>
+                <div class="weekday">Sab</div>
+            </div>
+
+            <div class="calendar-grid" id="calendar-grid"></div>
+
+            <div class="upcoming-section">
+                <div class="upcoming-title">Próximas tareas (7 días)</div>
+                <div id="upcoming-tasks"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TASKS TAB -->
+    <div id="tasks" class="tab-content">
+        <div class="container">
+            <div class="filter-tabs">
+                <button class="filter-btn active" onclick="filterTasks('all')">Todas</button>
+                <button class="filter-btn" onclick="filterTasks('high')">Alta</button>
+                <button class="filter-btn" onclick="filterTasks('medium')">Media</button>
+                <button class="filter-btn" onclick="filterTasks('low')">Baja</button>
+            </div>
+            <div id="tasks-list"></div>
+        </div>
+    </div>
+
+    <!-- MODAL NUEVA TAREA -->
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <span>Nueva Tarea</span>
+                <button class="btn-close" onclick="closeModal()">✕</button>
+            </div>
+
+            <form id="taskForm" onsubmit="addTask(event)">
+                <div class="form-group">
+                    <label>Título *</label>
+                    <input type="text" id="taskTitle" placeholder="¿Qué necesitas hacer?" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Descripción</label>
+                    <textarea id="taskDescription" placeholder="Detalles adicionales..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Fecha límite *</label>
+                    <input type="date" id="taskDate" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Prioridad *</label>
+                    <div class="radio-group">
+                        <div class="radio-option selected" onclick="selectPriority('low', this)">
+                            <span>🟢 Baja</span>
+                        </div>
+                        <div class="radio-option" onclick="selectPriority('medium', this)">
+                            <span>🟡 Media</span>
+                        </div>
+                        <div class="radio-option" onclick="selectPriority('high', this)">
+                            <span>🔴 Alta</span>
+                        </div>
+                    </div>
+                    <input type="hidden" id="taskPriority" value="low">
+                </div>
+
+                <div class="form-group">
+                    <label>Categoría</label>
+                    <input type="text" id="taskCategory" placeholder="Trabajo, Personal, Salud...">
+                </div>
+
+                <button type="submit" class="btn-submit">Crear Tarea</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // STATE
+        let currentMonth = new Date();
+        let selectedPriority = 'low';
+        let filterPriority = 'all';
+        let tasks = [];
+
+        // LOAD DATA
+        function loadTasks() {
+            const saved = localStorage.getItem('tasks');
+            tasks = saved ? JSON.parse(saved) : [];
+            renderAll();
+        }
+
+        function saveTasks() {
+            localStorage.setItem('tasks', JSON.stringify(tasks));
+            renderAll();
+        }
+
+        // ADD TASK
+        function addTask(e) {
+            e.preventDefault();
+
+            const task = {
+                id: Date.now(),
+                title: document.getElementById('taskTitle').value,
+                description: document.getElementById('taskDescription').value,
+                date: document.getElementById('taskDate').value,
+                priority: document.getElementById('taskPriority').value,
+                category: document.getElementById('taskCategory').value,
+                completed: false,
+                createdAt: new Date().toISOString()
+            };
+
+            tasks.push(task);
+            saveTasks();
+            closeModal();
+            document.getElementById('taskForm').reset();
+            selectedPriority = 'low';
+        }
+
+        // DELETE TASK
+        function deleteTask(id) {
+            if (confirm('¿Eliminar esta tarea?')) {
+                tasks = tasks.filter(t => t.id !== id);
+                saveTasks();
+            }
+        }
+
+        // TOGGLE TASK
+        function toggleTask(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                task.completed = !task.completed;
+                saveTasks();
+            }
+        }
+
+        // PRIORITY SELECTION
+        function selectPriority(priority, element) {
+            document.querySelectorAll('.radio-option').forEach(el => el.classList.remove('selected'));
+            element.classList.add('selected');
+            document.getElementById('taskPriority').value = priority;
+            selectedPriority = priority;
+        }
+
+        // MODAL
+        function openModal() {
+            document.getElementById('modal').classList.add('active');
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('taskDate').value = today;
+        }
+
+        function closeModal() {
+            document.getElementById('modal').classList.remove('active');
+        }
+
+        // TABS
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // FILTER
+        function filterTasks(priority) {
+            filterPriority = priority;
+            document.querySelectorAll('.filter-btn').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+            renderTaskList();
+        }
+
+        // CALENDAR
+        function previousMonth() {
+            currentMonth.setMonth(currentMonth.getMonth() - 1);
+            renderCalendar();
+        }
+
+        function nextMonth() {
+            currentMonth.setMonth(currentMonth.getMonth() + 1);
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const year = currentMonth.getFullYear();
+            const month = currentMonth.getMonth();
+
+            document.getElementById('monthYear').textContent = 
+                currentMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+
+            const firstDay = new Date(year, month, 1).getDay();
+            const lastDate = new Date(year, month + 1, 0).getDate();
+            const prevLastDate = new Date(year, month, 0).getDate();
+
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            // Previous month days
+            for (let i = firstDay - 1; i >= 0; i--) {
+                const cell = createDayCell(prevLastDate - i, 'other-month');
+                grid.appendChild(cell);
+            }
+
+            // Current month days
+            for (let day = 1; day <= lastDate; day++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayTasks = tasks.filter(t => t.date === dateStr);
+                const cell = createDayCell(day, '', dayTasks.length);
+                grid.appendChild(cell);
+            }
+
+            // Next month days
+            const totalCells = grid.children.length;
+            const remainingCells = 42 - totalCells;
+            for (let i = 1; i <= remainingCells; i++) {
+                const cell = createDayCell(i, 'other-month');
+                grid.appendChild(cell);
+            }
+
+            renderUpcoming();
+        }
+
+        function createDayCell(day, className = '', taskCount = 0) {
+            const cell = document.createElement('div');
+            cell.className = `day-cell ${className}`;
+            
+            let dots = '';
+            if (taskCount > 0) {
+                for (let i = 0; i < Math.min(taskCount, 3); i++) {
+                    dots += '<div class="dot"></div>';
+                }
+            }
+
+            cell.innerHTML = `
+                <div class="day-number">${day}</div>
+                ${dots ? `<div class="day-dots">${dots}</div>` : ''}
+            `;
+
+            return cell;
+        }
+
+        function renderUpcoming() {
+            const upcoming = getUpcomingTasks(7);
+            const container = document.getElementById('upcoming-tasks');
+
+            if (upcoming.length === 0) {
+                container.innerHTML = '<div class="empty-state">Sin tareas próximas</div>';
+                return;
+            }
+
+            container.innerHTML = upcoming.map(task => `
+                <div class="upcoming-item">
+                    <div class="upcoming-task">${task.title}</div>
+                    <div class="upcoming-date">${formatDate(task.date)}</div>
+                </div>
+            `).join('');
+        }
+
+        function getUpcomingTasks(days) {
+            const today = new Date();
+            const future = new Date(today.getTime() + days * 24 * 60 * 60 * 1000);
+
+            return tasks.filter(task => {
+                const taskDate = new Date(task.date);
+                return !task.completed && taskDate >= today && taskDate <= future;
+            }).sort((a, b) => new Date(a.date) - new Date(b.date));
+        }
+
+        // TASK LIST
+        function renderTaskList() {
+            const filtered = filterPriority === 'all' 
+                ? tasks 
+                : tasks.filter(t => t.priority === filterPriority);
+
+            const sorted = filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
+            const container = document.getElementById('tasks-list');
+
+            if (sorted.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <p>Sin tareas</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = sorted.map(task => `
+                <div class="task-item">
+                    <div class="checkbox ${task.completed ? 'checked' : ''}" onclick="toggleTask(${task.id})">
+                        ${task.completed ? '✓' : ''}
+                    </div>
+                    <div class="task-content">
+                        <div class="task-title ${task.completed ? 'completed' : ''}">${task.title}</div>
+                        <div class="task-meta">
+                            <span>${formatDate(task.date)}</span>
+                            <span class="priority-badge priority-${task.priority}">
+                                ${task.priority === 'high' ? 'Alta' : task.priority === 'medium' ? 'Media' : 'Baja'}
+                            </span>
+                            ${task.category ? `<span class="category-badge">${task.category}</span>` : ''}
+                        </div>
+                    </div>
+                    <button class="btn-delete" onclick="deleteTask(${task.id})">🗑️</button>
+                </div>
+            `).join('');
+        }
+
+        // UTILITIES
+        function formatDate(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00');
+            return date.toLocaleDateString('es-ES', { month: 'short', day: 'numeric' });
+        }
+
+        function renderAll() {
+            renderCalendar();
+            renderTaskList();
+        }
+
+        // INIT
+        window.addEventListener('load', () => {
+            loadTasks();
+        });
+
+        // SERVICE WORKER
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+    </script>
+</body>
+</html>
