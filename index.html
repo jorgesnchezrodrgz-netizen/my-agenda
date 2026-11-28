@@ -1904,7 +1904,7 @@
             setInterval(checkForNotifications, 60000);
 
             // Check if user is already logged in
-            auth.onAuthStateChanged(currentUser => {
+            setTimeout(() => {     auth.onAuthStateChanged(currentUser => {         if (currentUser) {             user = currentUser;             showApp();         } else {             document.getElementById('loginPage').style.display = 'flex';             document.getElementById('mainApp').style.display = 'none';         }     }); }, 1000);
                 if (currentUser) {
                     user = currentUser;
                     showApp();
