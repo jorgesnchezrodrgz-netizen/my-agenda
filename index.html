@@ -905,7 +905,7 @@
                 <p id="loginSubtitle">Gestiona tus tareas fácilmente</p>
             </div>
 
-            <form id="loginForm" onsubmit="handleAuth(event, 'login')">
+            <form id="loginForm" onsubmit="handleAuth(event)">
                 <div class="form-group">
                     <label id="labelEmail">Email</label>
                     <input type="email" id="authEmail" placeholder="tu@email.com" required>
@@ -1362,7 +1362,6 @@
             document.getElementById('notificationDaysLabel').textContent = t('notificationDaysLabel');
             document.getElementById('recentNotificationsTitle').textContent = t('recentNotificationsTitle');
 
-            // Login page
             document.getElementById('loginTitle').textContent = t('loginTitle');
             document.getElementById('loginSubtitle').textContent = t('loginSubtitle');
             document.getElementById('labelEmail').textContent = t('labelEmail');
@@ -1390,18 +1389,16 @@
                 btn.textContent = t('btnRegister');
                 toggle.textContent = t('toggleTextReg');
                 toggleBtn.textContent = t('toggleAuthBtnReg');
-                btn.id = 'btnRegister';
             } else {
                 title.textContent = t('loginTitle');
                 subtitle.textContent = t('loginSubtitle');
                 btn.textContent = t('btnLogin');
                 toggle.textContent = t('toggleText');
                 toggleBtn.textContent = t('toggleAuthBtn');
-                btn.id = 'btnLogin';
             }
         }
 
-        function handleAuth(e, mode) {
+        function handleAuth(e) {
             e.preventDefault();
             const email = document.getElementById('authEmail').value;
             const password = document.getElementById('authPassword').value;
@@ -1451,6 +1448,7 @@
         function showApp() {
             document.getElementById('loginPage').style.display = 'none';
             document.getElementById('mainApp').style.display = 'block';
+            document.getElementById('loginForm').reset();
             loadTasks();
             updateProfile();
             updateUI();
@@ -1490,6 +1488,7 @@
         }
 
         function checkForNotifications() {
+            if (!user) return;
             const now = new Date();
             const hour = now.getHours();
             const minute = now.getMinutes();
@@ -1603,11 +1602,9 @@
                         tasks.push({ id: doc.id, ...doc.data() });
                     });
                     renderAll();
+                }, error => {
+                    console.error('Error loading tasks:', error);
                 });
-        }
-
-        function saveTasks() {
-            renderAll();
         }
 
         // ADD TASK
@@ -1753,3 +1750,174 @@
 
             const grid = document.getElementById('calendar-grid');
             grid.innerHTML = '';
+
+                       for (let i = firstDay - 1; i >= 0; i--) {
+                const cell = createDayCell(prevLastDate - i, 'other-month');
+                grid.appendChild(cell);
+            }
+
+            for (let day = 1; day <= lastDate; day++) {
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                const dayTasks = tasks.filter(t => t.date === dateStr);
+                const cell = createDayCell(day, '', dayTasks.length);
+                grid.appendChild(cell);
+            }
+
+            const totalCells = grid.children.length;
+            const remainingCells = 42 - totalCells;
+            for (let i = 1; i <= remainingCells; i++) {
+                const cell = createDayCell(i, 'other-month');
+                grid.appendChild(cell);
+            }
+
+            renderUpcoming();
+        }
+
+        function createDayCell(day, className = '', taskCount = 0) {
+            const cell = document.createElement('div');
+            cell.className = `day-cell ${className}`;
+            
+            let dots = '';
+            if (taskCount > 0) {
+                for (let i = 0; i < Math.min(taskCount, 3); i++) {
+                    dots += '<div class="dot"></div>';
+                }
+            }
+
+            cell.innerHTML = `
+                <div class="day-number">${day}</div>
+                ${dots ? `<div class="day-dots">${dots}</div>` : ''}
+            `;
+
+            return cell;
+        }
+
+        function renderUpcoming() {
+            const upcoming = getUpcomingTasks(7);
+            const container = document.getElementById('upcoming-tasks');
+
+            if (upcoming.length === 0) {
+                container.innerHTML = `<div class="empty-state">${t('emptyTasks')}</div>`;
+                return;
+            }
+
+            container.innerHTML = upcoming.map(task => `
+                <div class="upcoming-item">
+                    <div class="upcoming-task">${task.title}</div>
+                    <div class="upcoming-date">${formatDate(task.date)}</div>
+                </div>
+            `).join('');
+        }
+
+        function getUpcomingTasks(days) {
+            const today = new Date();
+            const future = new Date(today.getTime() + days * 24 * 60 * 60 * 1000);
+
+            return tasks.filter(task => {
+                const taskDate = new Date(task.date);
+                return !task.completed && taskDate >= today && taskDate <= future;
+            }).sort((a, b) => new Date(a.date) - new Date(b.date));
+        }
+
+        // TASK LIST
+        function renderTaskList() {
+            const filtered = filterPriority === 'all' 
+                ? tasks 
+                : tasks.filter(t => t.priority === filterPriority);
+
+            const sorted = filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
+            const container = document.getElementById('tasks-list');
+
+            if (sorted.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <p>${t('emptyTasks')}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = sorted.map(task => {
+                const priorityText = task.priority === 'high' ? (currentLanguage === 'es' ? 'Alta' : 'High') 
+                    : task.priority === 'medium' ? (currentLanguage === 'es' ? 'Media' : 'Medium') 
+                    : (currentLanguage === 'es' ? 'Baja' : 'Low');
+                
+                return `
+                    <div class="task-item ${task.completed ? 'completed' : ''}">
+                        <div class="checkbox ${task.completed ? 'checked' : ''}" onclick="toggleTask('${task.id}')" title="${t('markComplete')}">
+                            ${task.completed ? '✓' : ''}
+                        </div>
+                        <div class="task-content">
+                            <div class="task-title ${task.completed ? 'completed' : ''}">${task.title}</div>
+                            <div class="task-meta">
+                                <span>${formatDate(task.date)}</span>
+                                <span class="priority-badge priority-${task.priority}">
+                                    ${priorityText}
+                                </span>
+                                ${task.category ? `<span class="category-badge">${task.category}</span>` : ''}
+                            </div>
+                        </div>
+                        <button class="btn-delete" onclick="deleteTask('${task.id}')">🗑️</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // UTILITIES
+        function formatDate(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00');
+            const locale = currentLanguage === 'es' ? 'es-ES' : 'en-US';
+            return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
+        }
+
+        function renderAll() {
+            renderCalendar();
+            renderTaskList();
+        }
+
+        // INIT
+        window.addEventListener('load', () => {
+            const savedLanguage = localStorage.getItem('language') || 'es';
+            currentLanguage = savedLanguage;
+            document.getElementById('languageSelect').value = savedLanguage;
+
+            const darkMode = localStorage.getItem('darkMode') === 'true';
+            if (darkMode) {
+                document.body.classList.add('dark-mode');
+                document.getElementById('darkModeToggle').classList.add('active');
+            }
+
+            notificationsEnabled = localStorage.getItem('notificationsEnabled') !== 'false';
+            document.getElementById('notificationsToggle').classList.toggle('active', notificationsEnabled);
+
+            const savedHistory = localStorage.getItem('notificationHistory');
+            notificationHistory = savedHistory ? JSON.parse(savedHistory) : [];
+            updateNotificationBadge();
+
+            notificationTime1 = parseInt(localStorage.getItem('notificationTime1')) || 9;
+            notificationTime2 = parseInt(localStorage.getItem('notificationTime2')) || 17;
+            updateNotificationTimeUI();
+
+            updateUI();
+
+            setInterval(checkForNotifications, 60000);
+
+            // Check if user is already logged in
+            auth.onAuthStateChanged(currentUser => {
+                if (currentUser) {
+                    user = currentUser;
+                    showApp();
+                } else {
+                    document.getElementById('loginPage').style.display = 'flex';
+                    document.getElementById('mainApp').style.display = 'none';
+                }
+            });
+        });
+
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+    </script>
+</body>
+</html>
