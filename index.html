@@ -182,6 +182,21 @@
             cursor: not-allowed;
         }
 
+        .login-toggle {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        .login-toggle button {
+            background: none;
+            border: none;
+            color: var(--blue);
+            cursor: pointer;
+            font-weight: 600;
+            text-decoration: underline;
+        }
+
         .language-selector {
             position: absolute;
             top: 20px;
@@ -758,7 +773,8 @@
             left: 24px;
         }
 
-        .language-select {
+        .language-select,
+        .form-group input[type="time"] {
             padding: 8px 12px;
             border: 2px solid var(--border-color);
             border-radius: 8px;
@@ -770,7 +786,8 @@
             transition: all 0.2s;
         }
 
-        .language-select:focus {
+        .language-select:focus,
+        .form-group input[type="time"]:focus {
             outline: none;
             border-color: var(--blue);
         }
@@ -888,19 +905,24 @@
                 <p id="loginSubtitle">Gestiona tus tareas fácilmente</p>
             </div>
 
-            <form id="loginForm" onsubmit="login(event)">
+            <form id="loginForm" onsubmit="handleAuth(event, 'login')">
                 <div class="form-group">
-                    <label id="labelName">Nombre</label>
-                    <input type="text" id="userName" placeholder="Tu nombre" required>
+                    <label id="labelEmail">Email</label>
+                    <input type="email" id="authEmail" placeholder="tu@email.com" required>
                 </div>
 
                 <div class="form-group">
-                    <label id="labelEmail">Email</label>
-                    <input type="email" id="userEmail" placeholder="tu@email.com" required>
+                    <label id="labelPassword">Contraseña</label>
+                    <input type="password" id="authPassword" placeholder="Contraseña" required>
                 </div>
 
                 <button type="submit" class="btn-login" id="btnLogin">Iniciar Sesión</button>
             </form>
+
+            <div class="login-toggle">
+                <span id="toggleText">¿No tienes cuenta?</span>
+                <button onclick="toggleAuthMode()" id="toggleAuthBtn">Crear una</button>
+            </div>
         </div>
     </div>
 
@@ -1037,11 +1059,13 @@
                 </div>
 
                 <div class="settings-item">
-                    <span class="settings-label" id="notificationTimeLabel">Hora 1: 9:00 AM</span>
+                    <span class="settings-label" id="notificationTimeLabel">Hora 1</span>
+                    <input type="time" id="notificationTime1Input" value="09:00" onchange="setNotificationTime1(parseInt(this.value.split(':')[0]))">
                 </div>
 
                 <div class="settings-item">
-                    <span class="settings-label" id="notificationTime2Label">Hora 2: 5:00 PM</span>
+                    <span class="settings-label" id="notificationTime2Label">Hora 2</span>
+                    <input type="time" id="notificationTime2Input" value="17:00" onchange="setNotificationTime2(parseInt(this.value.split(':')[0]))">
                 </div>
 
                 <div class="settings-item">
@@ -1116,17 +1140,42 @@
         </div>
     </div>
 
+    <script src="https://www.gstatic.com/firebaseapps/10.7.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebaseapps/10.7.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebaseapps/10.7.0/firebase-firestore.js"></script>
+
     <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCjsSMbQyqafj8KDsCmPN31_bCNvyJeM_U",
+            authDomain: "mi-agenda-959df.firebaseapp.com",
+            projectId: "mi-agenda-959df",
+            storageBucket: "mi-agenda-959df.firebasestorage.app",
+            messagingSenderId: "753769729614",
+            appId: "1:753769729614:web:75a752ceb699b25d877d1f",
+            measurementId: "G-R05BFXGLLE"
+        };
+
+        // Initialize Firebase
+        const app = firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
         // TRANSLATIONS
         const translations = {
             es: {
-                // Login
                 loginTitle: "Mi Agenda",
                 loginSubtitle: "Gestiona tus tareas fácilmente",
-                labelName: "Nombre",
                 labelEmail: "Email",
+                labelPassword: "Contraseña",
                 btnLogin: "Iniciar Sesión",
-                // App
+                toggleText: "¿No tienes cuenta?",
+                toggleAuthBtn: "Crear una",
+                registerTitle: "Crear Cuenta",
+                registerSubtitle: "Únete a Mi Agenda",
+                btnRegister: "Registrarse",
+                toggleTextReg: "¿Ya tienes cuenta?",
+                toggleAuthBtnReg: "Iniciar sesión",
                 appTitle: "Mi Agenda",
                 tabCalendar: "Calendario",
                 tabTasks: "Tareas",
@@ -1142,7 +1191,6 @@
                 filterHigh: "Alta",
                 filterMedium: "Media",
                 filterLow: "Baja",
-                // Modals
                 modalTitle: "Nueva Tarea",
                 labelTitle: "Título *",
                 labelDesc: "Descripción",
@@ -1168,24 +1216,33 @@
                 notificationsTitle: "Notificaciones",
                 notificationSettingsTitle: "Configuración de Notificaciones",
                 enableNotificationsLabel: "Habilitar notificaciones",
-                notificationTimeLabel: "Hora 1: 9:00 AM",
-                notificationTime2Label: "Hora 2: 5:00 PM",
+                notificationTimeLabel: "Hora 1",
+                notificationTime2Label: "Hora 2",
                 notificationDaysLabel: "Avisar 3 días antes",
                 recentNotificationsTitle: "Notificaciones Recientes",
                 taskReminder: "Recordatorio de tarea",
                 daysUntilDue: "días para completar:",
                 markComplete: "Marcar como completada",
                 taskCompleted: "¡Tarea completada!",
-                taskCompletedMsg: "has completado tu tarea"
+                taskCompletedMsg: "has completado tu tarea",
+                errorLogin: "Error al iniciar sesión",
+                errorRegister: "Error al registrarse",
+                errorCreateTask: "Error al crear la tarea",
+                successCreateTask: "Tarea creada exitosamente"
             },
             en: {
-                // Login
                 loginTitle: "My Agenda",
                 loginSubtitle: "Manage your tasks easily",
-                labelName: "Name",
                 labelEmail: "Email",
+                labelPassword: "Password",
                 btnLogin: "Sign In",
-                // App
+                toggleText: "Don't have an account?",
+                toggleAuthBtn: "Create one",
+                registerTitle: "Create Account",
+                registerSubtitle: "Join My Agenda",
+                btnRegister: "Sign Up",
+                toggleTextReg: "Already have an account?",
+                toggleAuthBtnReg: "Sign in",
                 appTitle: "My Agenda",
                 tabCalendar: "Calendar",
                 tabTasks: "Tasks",
@@ -1201,7 +1258,6 @@
                 filterHigh: "High",
                 filterMedium: "Medium",
                 filterLow: "Low",
-                // Modals
                 modalTitle: "New Task",
                 labelTitle: "Title *",
                 labelDesc: "Description",
@@ -1227,15 +1283,19 @@
                 notificationsTitle: "Notifications",
                 notificationSettingsTitle: "Notification Settings",
                 enableNotificationsLabel: "Enable notifications",
-                notificationTimeLabel: "Time 1: 9:00 AM",
-                notificationTime2Label: "Time 2: 5:00 PM",
+                notificationTimeLabel: "Time 1",
+                notificationTime2Label: "Time 2",
                 notificationDaysLabel: "Alert 3 days before",
                 recentNotificationsTitle: "Recent Notifications",
                 taskReminder: "Task reminder",
                 daysUntilDue: "days to complete:",
                 markComplete: "Mark as complete",
                 taskCompleted: "Task completed!",
-                taskCompletedMsg: "you have completed your task"
+                taskCompletedMsg: "you have completed your task",
+                errorLogin: "Login error",
+                errorRegister: "Registration error",
+                errorCreateTask: "Error creating task",
+                successCreateTask: "Task created successfully"
             }
         };
 
@@ -1248,6 +1308,9 @@
         let user = null;
         let notificationsEnabled = true;
         let notificationHistory = [];
+        let notificationTime1 = 9;
+        let notificationTime2 = 17;
+        let isRegisterMode = false;
 
         // LOCALIZATION
         function t(key) {
@@ -1302,11 +1365,95 @@
             // Login page
             document.getElementById('loginTitle').textContent = t('loginTitle');
             document.getElementById('loginSubtitle').textContent = t('loginSubtitle');
-            document.getElementById('labelName').textContent = t('labelName');
             document.getElementById('labelEmail').textContent = t('labelEmail');
+            document.getElementById('labelPassword').textContent = t('labelPassword');
             document.getElementById('btnLogin').textContent = t('btnLogin');
+            document.getElementById('toggleText').textContent = t('toggleText');
+            document.getElementById('toggleAuthBtn').textContent = t('toggleAuthBtn');
 
             renderAll();
+        }
+
+        // AUTHENTICATION
+        function toggleAuthMode() {
+            isRegisterMode = !isRegisterMode;
+            const form = document.getElementById('loginForm');
+            const title = document.getElementById('loginTitle');
+            const subtitle = document.getElementById('loginSubtitle');
+            const btn = document.getElementById('btnLogin');
+            const toggle = document.getElementById('toggleText');
+            const toggleBtn = document.getElementById('toggleAuthBtn');
+
+            if (isRegisterMode) {
+                title.textContent = t('registerTitle');
+                subtitle.textContent = t('registerSubtitle');
+                btn.textContent = t('btnRegister');
+                toggle.textContent = t('toggleTextReg');
+                toggleBtn.textContent = t('toggleAuthBtnReg');
+                btn.id = 'btnRegister';
+            } else {
+                title.textContent = t('loginTitle');
+                subtitle.textContent = t('loginSubtitle');
+                btn.textContent = t('btnLogin');
+                toggle.textContent = t('toggleText');
+                toggleBtn.textContent = t('toggleAuthBtn');
+                btn.id = 'btnLogin';
+            }
+        }
+
+        function handleAuth(e, mode) {
+            e.preventDefault();
+            const email = document.getElementById('authEmail').value;
+            const password = document.getElementById('authPassword').value;
+
+            if (isRegisterMode) {
+                auth.createUserWithEmailAndPassword(email, password)
+                    .then(result => {
+                        user = result.user;
+                        db.collection('users').doc(user.uid).set({
+                            email: user.email,
+                            createdAt: new Date(),
+                            joinedDate: new Date().toLocaleDateString()
+                        });
+                        showApp();
+                    })
+                    .catch(error => {
+                        showNotification('❌ ' + t('errorRegister'), error.message, 'error');
+                    });
+            } else {
+                auth.signInWithEmailAndPassword(email, password)
+                    .then(result => {
+                        user = result.user;
+                        showApp();
+                    })
+                    .catch(error => {
+                        showNotification('❌ ' + t('errorLogin'), error.message, 'error');
+                    });
+            }
+        }
+
+        function logout() {
+            const confirmMsg = currentLanguage === 'es' ? '¿Cerrar sesión?' : 'Sign out?';
+            if (confirm(confirmMsg)) {
+                auth.signOut().then(() => {
+                    user = null;
+                    tasks = [];
+                    document.getElementById('loginPage').style.display = 'flex';
+                    document.getElementById('mainApp').style.display = 'none';
+                    document.getElementById('loginForm').reset();
+                    isRegisterMode = false;
+                    updateUI();
+                    closeProfileModal();
+                });
+            }
+        }
+
+        function showApp() {
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('mainApp').style.display = 'block';
+            loadTasks();
+            updateProfile();
+            updateUI();
         }
 
         // NOTIFICATIONS SYSTEM
@@ -1331,7 +1478,6 @@
                 setTimeout(() => toast.remove(), 300);
             }, 4000);
 
-            // Add to history
             notificationHistory.unshift({
                 title,
                 message,
@@ -1339,8 +1485,6 @@
             });
 
             if (notificationHistory.length > 10) notificationHistory.pop();
-            localStorage.setItem('notificationHistory', JSON.stringify(notificationHistory));
-
             updateNotificationBadge();
             renderNotificationsList();
         }
@@ -1350,8 +1494,7 @@
             const hour = now.getHours();
             const minute = now.getMinutes();
 
-            // Check at 9 AM and 5 PM (17:00)
-            const isNotificationTime = (hour === 9 && minute >= 0 && minute < 5) || (hour === 17 && minute >= 0 && minute < 5);
+            const isNotificationTime = (hour === notificationTime1 && minute >= 0 && minute < 5) || (hour === notificationTime2 && minute >= 0 && minute < 5);
 
             if (!isNotificationTime || !notificationsEnabled) return;
 
@@ -1361,7 +1504,6 @@
                 const taskDate = new Date(task.date);
                 const daysUntil = Math.ceil((taskDate - now) / (1000 * 60 * 60 * 24));
 
-                // Notify 3 days before
                 if (daysUntil === 3) {
                     const msg = currentLanguage === 'es' 
                         ? `${daysUntil} días para completar: ${task.title}`
@@ -1375,7 +1517,23 @@
         function toggleNotifications() {
             notificationsEnabled = !notificationsEnabled;
             document.getElementById('notificationsToggle').classList.toggle('active', notificationsEnabled);
-            localStorage.setItem('notificationsEnabled', notificationsEnabled);
+        }
+
+        function setNotificationTime1(hour) {
+            notificationTime1 = hour;
+            updateNotificationTimeUI();
+        }
+
+        function setNotificationTime2(hour) {
+            notificationTime2 = hour;
+            updateNotificationTimeUI();
+        }
+
+        function updateNotificationTimeUI() {
+            const time1 = document.getElementById('notificationTime1Input');
+            const time2 = document.getElementById('notificationTime2Input');
+            if (time1) time1.value = String(notificationTime1).padStart(2, '0') + ':00';
+            if (time2) time2.value = String(notificationTime2).padStart(2, '0') + ':00';
         }
 
         function updateNotificationBadge() {
@@ -1403,35 +1561,6 @@
                     <div class="notification-time">${notif.time}</div>
                 </div>
             `).join('');
-        }
-
-        // LOGIN
-        function login(e) {
-            e.preventDefault();
-            const name = document.getElementById('userName').value;
-            const email = document.getElementById('userEmail').value;
-
-            user = { name, email, joinedDate: new Date().toLocaleDateString() };
-            localStorage.setItem('user', JSON.stringify(user));
-            localStorage.setItem('loginLanguage', currentLanguage);
-
-            document.getElementById('loginPage').style.display = 'none';
-            document.getElementById('mainApp').style.display = 'block';
-
-            loadTasks();
-            updateProfile();
-        }
-
-        function logout() {
-            const confirmMsg = currentLanguage === 'es' ? '¿Cerrar sesión?' : 'Sign out?';
-            if (confirm(confirmMsg)) {
-                localStorage.removeItem('user');
-                user = null;
-                document.getElementById('loginPage').style.display = 'flex';
-                document.getElementById('mainApp').style.display = 'none';
-                document.getElementById('loginForm').reset();
-                closeProfileModal();
-            }
         }
 
         // LANGUAGE
@@ -1463,15 +1592,21 @@
             localStorage.setItem('darkMode', isDark);
         }
 
-        // LOAD DATA
+        // LOAD DATA FROM FIRESTORE
         function loadTasks() {
-            const saved = localStorage.getItem('tasks');
-            tasks = saved ? JSON.parse(saved) : [];
-            renderAll();
+            if (!user) return;
+
+            db.collection('users').doc(user.uid).collection('tasks')
+                .onSnapshot(snapshot => {
+                    tasks = [];
+                    snapshot.forEach(doc => {
+                        tasks.push({ id: doc.id, ...doc.data() });
+                    });
+                    renderAll();
+                });
         }
 
         function saveTasks() {
-            localStorage.setItem('tasks', JSON.stringify(tasks));
             renderAll();
         }
 
@@ -1490,42 +1625,46 @@
             e.preventDefault();
 
             const task = {
-                id: Date.now(),
                 title: document.getElementById('taskTitle').value,
                 description: document.getElementById('taskDescription').value,
                 date: document.getElementById('taskDate').value,
                 priority: document.getElementById('taskPriority').value,
                 category: document.getElementById('taskCategory').value,
                 completed: false,
-                createdAt: new Date().toISOString()
+                createdAt: new Date()
             };
 
-            tasks.push(task);
-            saveTasks();
-            closeAddTaskModal();
-            document.getElementById('taskForm').reset();
-            selectedPriority = 'low';
-            showNotification('✅ ' + t('taskReminder'), `"${task.title}" ${currentLanguage === 'es' ? 'creada' : 'created'}`, 'success');
+            db.collection('users').doc(user.uid).collection('tasks').add(task)
+                .then(() => {
+                    closeAddTaskModal();
+                    document.getElementById('taskForm').reset();
+                    selectedPriority = 'low';
+                    showNotification('✅ ' + t('taskReminder'), `"${task.title}" ${currentLanguage === 'es' ? 'creada' : 'created'}`, 'success');
+                })
+                .catch(error => {
+                    showNotification('❌ ' + t('errorCreateTask'), error.message, 'error');
+                });
         }
 
         // DELETE TASK
         function deleteTask(id) {
             const confirmMsg = currentLanguage === 'es' ? '¿Eliminar esta tarea?' : 'Delete this task?';
             if (confirm(confirmMsg)) {
-                tasks = tasks.filter(t => t.id !== id);
-                saveTasks();
+                db.collection('users').doc(user.uid).collection('tasks').doc(id).delete();
             }
         }
 
-        // TOGGLE TASK (MARK AS COMPLETE)
+        // TOGGLE TASK
         function toggleTask(id) {
             const task = tasks.find(t => t.id === id);
             if (task) {
-                task.completed = !task.completed;
-                if (task.completed) {
-                    showNotification('🎉 ' + t('taskCompleted'), `"${task.title}" ${t('taskCompletedMsg')}`, 'success');
-                }
-                saveTasks();
+                db.collection('users').doc(user.uid).collection('tasks').doc(id).update({
+                    completed: !task.completed
+                }).then(() => {
+                    if (!task.completed) {
+                        showNotification('🎉 ' + t('taskCompleted'), `"${task.title}" ${t('taskCompletedMsg')}`, 'success');
+                    }
+                });
             }
         }
 
@@ -1566,10 +1705,9 @@
 
         function updateProfile() {
             if (user) {
-                document.getElementById('profileName').textContent = user.name;
+                document.getElementById('profileName').textContent = user.email;
                 document.getElementById('profileEmail').textContent = user.email;
-                document.getElementById('profileAvatar').textContent = user.name.charAt(0).toUpperCase();
-                document.getElementById('joinedDate').textContent = user.joinedDate;
+                document.getElementById('profileAvatar').textContent = user.email.charAt(0).toUpperCase();
                 document.getElementById('totalTasks').textContent = tasks.length;
                 document.getElementById('completedTasks').textContent = tasks.filter(t => t.completed).length;
             }
@@ -1615,172 +1753,3 @@
 
             const grid = document.getElementById('calendar-grid');
             grid.innerHTML = '';
-
-            for (let i = firstDay - 1; i >= 0; i--) {
-                const cell = createDayCell(prevLastDate - i, 'other-month');
-                grid.appendChild(cell);
-            }
-
-            for (let day = 1; day <= lastDate; day++) {
-                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                const dayTasks = tasks.filter(t => t.date === dateStr);
-                const cell = createDayCell(day, '', dayTasks.length);
-                grid.appendChild(cell);
-            }
-
-            const totalCells = grid.children.length;
-            const remainingCells = 42 - totalCells;
-            for (let i = 1; i <= remainingCells; i++) {
-                const cell = createDayCell(i, 'other-month');
-                grid.appendChild(cell);
-            }
-
-            renderUpcoming();
-        }
-
-        function createDayCell(day, className = '', taskCount = 0) {
-            const cell = document.createElement('div');
-            cell.className = `day-cell ${className}`;
-            
-            let dots = '';
-            if (taskCount > 0) {
-                for (let i = 0; i < Math.min(taskCount, 3); i++) {
-                    dots += '<div class="dot"></div>';
-                }
-            }
-
-            cell.innerHTML = `
-                <div class="day-number">${day}</div>
-                ${dots ? `<div class="day-dots">${dots}</div>` : ''}
-            `;
-
-            return cell;
-        }
-
-        function renderUpcoming() {
-            const upcoming = getUpcomingTasks(7);
-            const container = document.getElementById('upcoming-tasks');
-
-            if (upcoming.length === 0) {
-                container.innerHTML = `<div class="empty-state">${t('emptyTasks')}</div>`;
-                return;
-            }
-
-            container.innerHTML = upcoming.map(task => `
-                <div class="upcoming-item">
-                    <div class="upcoming-task">${task.title}</div>
-                    <div class="upcoming-date">${formatDate(task.date)}</div>
-                </div>
-            `).join('');
-        }
-
-        function getUpcomingTasks(days) {
-            const today = new Date();
-            const future = new Date(today.getTime() + days * 24 * 60 * 60 * 1000);
-
-            return tasks.filter(task => {
-                const taskDate = new Date(task.date);
-                return !task.completed && taskDate >= today && taskDate <= future;
-            }).sort((a, b) => new Date(a.date) - new Date(b.date));
-        }
-
-        // TASK LIST
-        function renderTaskList() {
-            const filtered = filterPriority === 'all' 
-                ? tasks 
-                : tasks.filter(t => t.priority === filterPriority);
-
-            const sorted = filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
-            const container = document.getElementById('tasks-list');
-
-            if (sorted.length === 0) {
-                container.innerHTML = `
-                    <div class="empty-state">
-                        <div class="empty-state-icon">📭</div>
-                        <p>${t('emptyTasks')}</p>
-                    </div>
-                `;
-                return;
-            }
-
-            container.innerHTML = sorted.map(task => {
-                const priorityText = task.priority === 'high' ? (currentLanguage === 'es' ? 'Alta' : 'High') 
-                    : task.priority === 'medium' ? (currentLanguage === 'es' ? 'Media' : 'Medium') 
-                    : (currentLanguage === 'es' ? 'Baja' : 'Low');
-                
-                return `
-                    <div class="task-item ${task.completed ? 'completed' : ''}">
-                        <div class="checkbox ${task.completed ? 'checked' : ''}" onclick="toggleTask(${task.id})" title="${t('markComplete')}">
-                            ${task.completed ? '✓' : ''}
-                        </div>
-                        <div class="task-content">
-                            <div class="task-title ${task.completed ? 'completed' : ''}">${task.title}</div>
-                            <div class="task-meta">
-                                <span>${formatDate(task.date)}</span>
-                                <span class="priority-badge priority-${task.priority}">
-                                    ${priorityText}
-                                </span>
-                                ${task.category ? `<span class="category-badge">${task.category}</span>` : ''}
-                            </div>
-                        </div>
-                        <button class="btn-delete" onclick="deleteTask(${task.id})">🗑️</button>
-                    </div>
-                `;
-            }).join('');
-        }
-
-        // UTILITIES
-        function formatDate(dateStr) {
-            const date = new Date(dateStr + 'T00:00:00');
-            const locale = currentLanguage === 'es' ? 'es-ES' : 'en-US';
-            return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
-        }
-
-        function renderAll() {
-            renderCalendar();
-            renderTaskList();
-        }
-
-                // INIT
-        window.addEventListener('load', () => {
-            // Check if user is logged in
-            const savedUser = localStorage.getItem('user');
-            if (savedUser) {
-                user = JSON.parse(savedUser);
-                document.getElementById('loginPage').style.display = 'none';
-                document.getElementById('mainApp').style.display = 'block';
-            }
-
-            // Load preferences
-            const savedLanguage = localStorage.getItem('language') || 'es';
-            currentLanguage = savedLanguage;
-            document.getElementById('languageSelect').value = savedLanguage;
-
-            const darkMode = localStorage.getItem('darkMode') === 'true';
-            if (darkMode) {
-                document.body.classList.add('dark-mode');
-                document.getElementById('darkModeToggle').classList.add('active');
-            }
-
-            // Load notifications
-            notificationsEnabled = localStorage.getItem('notificationsEnabled') !== 'false';
-            document.getElementById('notificationsToggle').classList.toggle('active', notificationsEnabled);
-
-            const savedHistory = localStorage.getItem('notificationHistory');
-            notificationHistory = savedHistory ? JSON.parse(savedHistory) : [];
-            updateNotificationBadge();
-
-            loadTasks();
-            updateUI();
-
-            // Check notifications every minute
-            setInterval(checkForNotifications, 60000);
-        });
-
-        // SERVICE WORKER
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw.js').catch(() => {});
-        }
-    </script>
-</body>
-</html>
