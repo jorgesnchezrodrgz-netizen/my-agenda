@@ -185,11 +185,10 @@
         const auth = firebase.auth();
         const db = firebase.firestore();
 
-        let user = null;
-        let tasks = [];
-        let isRegisterMode = false;
-        let lang = localStorage.getItem('lang') || 'es';
-
+       let isRegisterMode = false;
+let user = null;
+let tasks = [];
+let lang = localStorage.getItem('lang') || 'es';
         const texts = {
             es: {
                 title: "Mi Agenda",
