@@ -1741,7 +1741,7 @@
             renderTaskList();
         }
 
-        // INIT
+                // INIT
         window.addEventListener('load', () => {
             // Check if user is logged in
             const savedUser = localStorage.getItem('user');
@@ -1753,3 +1753,34 @@
 
             // Load preferences
             const savedLanguage = localStorage.getItem('language') || 'es';
+            currentLanguage = savedLanguage;
+            document.getElementById('languageSelect').value = savedLanguage;
+
+            const darkMode = localStorage.getItem('darkMode') === 'true';
+            if (darkMode) {
+                document.body.classList.add('dark-mode');
+                document.getElementById('darkModeToggle').classList.add('active');
+            }
+
+            // Load notifications
+            notificationsEnabled = localStorage.getItem('notificationsEnabled') !== 'false';
+            document.getElementById('notificationsToggle').classList.toggle('active', notificationsEnabled);
+
+            const savedHistory = localStorage.getItem('notificationHistory');
+            notificationHistory = savedHistory ? JSON.parse(savedHistory) : [];
+            updateNotificationBadge();
+
+            loadTasks();
+            updateUI();
+
+            // Check notifications every minute
+            setInterval(checkForNotifications, 60000);
+        });
+
+        // SERVICE WORKER
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+    </script>
+</body>
+</html>
